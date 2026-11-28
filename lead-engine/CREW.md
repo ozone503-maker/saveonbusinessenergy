@@ -80,6 +80,10 @@ approves it *and* confirms the send. That rule binds every role below.
   but no contact), finds the decision-maker + title + a way to reach
   them — sourced only. Apollo / LinkedIn only after the Orchestrator
   flags that those accounts may be used.
+- First move on a no-contact tx-permits lead: re-read its TDLR permit
+  record (the lead's own source_url) — tenant contact first, else owner
+  contact — and write it back through `/api/write-lead`, which updates
+  the existing row. TDLR gives phones, not emails.
 - If no contact can be sourced, the lead stays `no-contact-yet`. It is
   never guessed, never filled from a similar business, never made up
   to complete the row.
