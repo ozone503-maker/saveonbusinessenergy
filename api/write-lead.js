@@ -29,6 +29,10 @@
 //   Dedupe: email in contacts, or business+city in leads. A collision
 //   is counted as duplicate, never as a second row and never an error
 //   (the DB UNIQUE constraints are the backstop).
+//   Enrichment: re-submitting an EXISTING business+city with new
+//   sourced contact info (email, phone, decision-maker, title) fills
+//   in the blank fields on that lead row instead of duplicating it —
+//   first sourced value wins. That is the Enricher's write path.
 //   After writing, today's daily_counts row is refreshed from the
 //   real tables — counted, never guessed.
 const db = require('./_db');
@@ -206,6 +210,22 @@ module.exports = async function handler(req, res) {
           }
           throw err;
         }
+      }
+
+      // Enrichment: re-submitting an existing lead with NEW sourced contact
+      // info fills in the blank fields on that lead row. First sourced
+      // value wins — a sourced field is never overwritten. This is the
+      // Enricher's write path: the run hunts the business first, then
+      // attaches the person who pays the bill on a later pass.
+      if (existingLead && (email || decisionMaker || title || phone)) {
+        await db.query(
+          'UPDATE leads SET decision_maker = COALESCE(decision_maker, $2), ' +
+            'title = COALESCE(title, $3), contact_email = COALESCE(contact_email, $4), ' +
+            'contact_phone = COALESCE(contact_phone, $5), ' +
+            "contact_status = CASE WHEN contact_email IS NOT NULL OR $4 IS NOT NULL THEN 'sourced' ELSE contact_status END, " +
+            'updated_at = now() WHERE id = $1',
+          [leadId, decisionMaker, title, email, phone]
+        );
       }
 
       if (email && !existingContact) {
