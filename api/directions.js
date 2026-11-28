@@ -7,6 +7,8 @@
 //      -> inserts a direction with status 'new'. The scheduled Muse run
 //         reads status='new' first, acts, then marks it 'done' with a
 //         result_note — or 'declined' with the reason.
+// POST { action: 'done' | 'declined', id, result_note? } — closes a
+//      direction the run acted on. Returns the updated direction.
 // Status changes are NOT done from the browser in v1; the run owns them.
 
 const db = require('./_db');
@@ -58,6 +60,24 @@ module.exports = async function handler(req, res) {
       body = await readJsonBody(req);
     } catch {
       return res.status(400).json({ error: 'Body is not valid JSON.' });
+    }
+    // Close a direction the run acted on: { action: 'done' | 'declined', id, result_note? }
+    const action = String(body.action || '').trim().toLowerCase();
+    if (action === 'done' || action === 'declined') {
+      const id = parseInt(body.id, 10);
+      if (!id) return res.status(400).json({ error: 'A direction id is required to close it.' });
+      const note = String(body.result_note || body.note || '').trim().slice(0, 500) || null;
+      try {
+        const r = await db.query(
+          'UPDATE directions SET status = $1, result_note = $2 WHERE id = $3 RETURNING *',
+          [action, note, id]
+        );
+        if (!r.rows.length) return res.status(404).json({ error: 'No direction with that id.' });
+        return res.status(200).json({ direction: publicDirection(r.rows[0]) });
+      } catch (err) {
+        console.error('directions close failed', err.code || err.message);
+        return res.status(500).json({ error: 'Could not close direction.' });
+      }
     }
     // v3: author is audit-only — 'Jessie' or 'Muse' for now; 'Gavin' joins later.
     const author = String(body.author || 'Jessie').trim().slice(0, 80) || 'Jessie';
