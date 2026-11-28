@@ -61,6 +61,42 @@ function normalisePhone(v) {
   return digits || null;
 }
 
+// Same refresh as api/write-lead.js: rebuild today's daily_counts row
+// from the real tables, so the dashboard's Today number and Ask stay
+// true after an upload. (Before this, only write-lead refreshed it, so
+// a big upload left Today frozen at the midnight run's numbers.)
+async function refreshDailyCounts() {
+  const counts = await db.query(
+    'SELECT (SELECT COUNT(*)::int FROM contacts WHERE date_added = CURRENT_DATE) AS new_contacts, ' +
+      '(SELECT COUNT(*)::int FROM leads WHERE date_found = CURRENT_DATE) AS new_leads'
+  );
+  const byRoute = await db.query(
+    "SELECT route, COUNT(*)::int AS n FROM leads WHERE date_found = CURRENT_DATE GROUP BY route"
+  );
+  const byContributor = await db.query(
+    "SELECT COALESCE(contributed_by, 'hunted') AS who, COUNT(*)::int AS n " +
+      'FROM contacts WHERE date_added = CURRENT_DATE GROUP BY contributed_by'
+  );
+  const routeObj = {};
+  for (const r of byRoute.rows) routeObj[r.route] = r.n;
+  const contribObj = {};
+  for (const r of byContributor.rows) contribObj[r.who] = r.n;
+  await db.query(
+    'INSERT INTO daily_counts (date, new_contacts, new_leads, by_route, by_contributor) ' +
+      'VALUES (CURRENT_DATE, $1, $2, $3, $4) ' +
+      'ON CONFLICT (date) DO UPDATE SET new_contacts = EXCLUDED.new_contacts, ' +
+      'new_leads = EXCLUDED.new_leads, by_route = EXCLUDED.by_route, ' +
+      'by_contributor = EXCLUDED.by_contributor, updated_at = now()',
+    [counts.rows[0].new_contacts, counts.rows[0].new_leads,
+      JSON.stringify(routeObj), JSON.stringify(contribObj)]
+  );
+  return {
+    new_contacts: counts.rows[0].new_contacts,
+    new_leads: counts.rows[0].new_leads,
+    target: 200,
+  };
+}
+
 module.exports = async function handler(req, res) {
   // v3: no auth. received_by is the body's author field (audit only, not verified).
 
@@ -227,6 +263,8 @@ module.exports = async function handler(req, res) {
       [imported, duplicate, flagged.length, status, uploadId]
     );
 
+    const today = await refreshDailyCounts();
+
     return res.status(201).json({
       upload_id: uploadId,
       contributor: contributorName,
@@ -236,6 +274,8 @@ module.exports = async function handler(req, res) {
       rows_flagged: flagged.length,
       flagged: flagged.slice(0, 100),
       status,
+      today,
+      db_live: true,
     });
   } catch (err) {
     console.error('ingest POST failed', err.code || err.message);
