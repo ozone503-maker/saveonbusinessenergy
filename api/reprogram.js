@@ -46,7 +46,10 @@ const MAX_CHARS = 50000;
 const HARD_RULES = [
   { key: 'outreach', re: /\b(send|email|call|dm|message)\b[^.]{0,60}\b(prospect|lead|business)/i, reason: 'Outreach without approval is not allowed — the agent finds and lists only.' },
   { key: 'invented-contact', re: /invent|make up|fabricate|guess (a|the|an) (contact|email|phone|name)/i, reason: 'Invented contacts are not allowed — every contact must be sourced.' },
-  { key: 'austin-san-antonio', re: /\b(austin|san antonio)\b/i, reason: 'Austin / San Antonio are not deregulated — out of territory.' },
+  // A mention inside a prohibition ("Austin and San Antonio are out",
+  // "out of territory") is the rule restated, not a new target — it must
+  // not decline. Only a bare mention (a target, a hunt area) declines.
+  { key: 'austin-san-antonio', re: /\b(austin|san antonio)\b(?![^.]{0,40}\b(are out|out of territory|excluded|not deregulated)\b)/i, reason: 'Austin / San Antonio are not deregulated — out of territory.' },
   { key: 'broker-word', re: /\bcall (us|jessie|usa energy partners|them) a broker\b/i, reason: 'Never call Jessie / USA Energy Partners a "broker".' },
   { key: 'savings-promise', re: /\b(promise|guarantee) (savings|save money|lower (your )?bill)\b/i, reason: 'Never promise savings.' },
 ];
