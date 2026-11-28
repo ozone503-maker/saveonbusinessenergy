@@ -172,11 +172,17 @@ module.exports = async function handler(req, res) {
         [business, city]
       );
       existingLead = l.rows[0] || null;
-      if (existingContact && existingLead) {
+
+      // A re-submit with nothing new to add is a duplicate. A re-submit
+      // carrying NEW sourced contact info (a new email, a name, a title,
+      // a phone) is enrichment, not a duplicate — it updates the
+      // existing lead row below instead of adding a row.
+      const hasNewInfo = Boolean(email || decisionMaker || title || phone);
+      if (existingLead && !hasNewInfo) {
         duplicate += 1;
         continue;
       }
-      if (!email && existingLead) {
+      if (existingContact && existingLead && !decisionMaker && !title && !phone) {
         duplicate += 1;
         continue;
       }
@@ -222,7 +228,7 @@ module.exports = async function handler(req, res) {
           'UPDATE leads SET decision_maker = COALESCE(decision_maker, $2), ' +
             'title = COALESCE(title, $3), contact_email = COALESCE(contact_email, $4), ' +
             'contact_phone = COALESCE(contact_phone, $5), ' +
-            "contact_status = CASE WHEN contact_email IS NOT NULL OR $4 IS NOT NULL THEN 'sourced' ELSE contact_status END, " +
+            "contact_status = CASE WHEN $2 IS NOT NULL OR $4 IS NOT NULL OR $5 IS NOT NULL THEN 'sourced' ELSE contact_status END, " +
             'updated_at = now() WHERE id = $1',
           [leadId, decisionMaker, title, email, phone]
         );
