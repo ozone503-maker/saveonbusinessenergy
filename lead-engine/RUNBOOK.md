@@ -177,6 +177,20 @@ contact), find the decision-maker + title + a way to reach them —
 sourced only. If no contact can be sourced, the lead stays
 `no-contact-yet`. Never guessed, never filled from a similar business.
 
+**TDLR re-read — the Enricher's first move on no-contact tx-permits
+leads (proved by hand 2026-11-28, all 6 first-hunt permit leads
+sourced this way):** re-open the TDLR project page from the lead's
+own `source_url`. The filing names a contact with a phone — take the
+TENANT contact first (the operator, the one who pays the bill), else
+the OWNER contact. Re-submit the lead through `POST /api/write-lead`
+with the name, title ("Tenant contact" or "Owner contact"), and phone
+— the endpoint updates the existing row instead of duplicating it
+(first sourced value wins; a name, phone, or email flips
+`contact_status` to `sourced`). TDLR records list phones, not emails
+— phones are the yield here; emails at scale wait on Apollo. Do this
+for every no-contact-yet lead whose source is a TDLR record, biggest
+projects first, before hunting new businesses.
+
 ### 6. Dedupe — before writing anything
 
 For every candidate, check ALL THREE:
@@ -189,10 +203,11 @@ SELECT key FROM memory WHERE key = 'do-not-repeat:' || $1 || '|' || $2;
 SELECT id FROM contacts WHERE email = lower(btrim($3)); -- when an email is known
 ```
 
-If any hits, skip it. Do not write a second row, do not "update" the
-old one into a duplicate. A skip is not a failure — note it in the report
+If any hits, skip it. Do not write a second row. A skip is not a failure — note it in the report
 if a route keeps surfacing the same businesses (that is a signal the
-route is exhausted).
+route is exhausted). One exception: re-submitting an existing lead
+WITH new sourced contact info is enrichment, not a duplicate —
+`write-lead` updates the existing row (see step 5, TDLR re-read).
 
 ### 7. Write the leads + contacts — through `POST /api/write-lead`
 
