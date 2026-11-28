@@ -94,7 +94,7 @@ function publicAgent(row) {
   return {
     name: row.name, role: row.role, version: row.current_version,
     instructions: row.instructions, updated_by: row.updated_by,
-    updated_at: row.updated_at, source_bot: row.source_bot,
+    updated_at: row.updated_at, source_bot: row.source,
   };
 }
 
@@ -105,14 +105,14 @@ module.exports = async function handler(req, res) {
     try {
       if (name) {
         const cur = await db.query(
-          'SELECT a.*, v.instructions, v.role, v.updated_by, v.source_bot ' +
+          'SELECT a.*, v.instructions, v.role, v.updated_by, v.source ' +
           'FROM agents a JOIN agent_versions v ON v.id = a.current_version_id ' +
           'WHERE lower(btrim(a.name)) = lower(btrim($1)) LIMIT 1', [name]);
         if (!cur.rows.length) return res.status(404).json({ error: 'No agent with that name yet.' });
         const out = { agent: publicAgent(cur.rows[0]) };
         if (history) {
           const h = await db.query(
-            'SELECT version, role, instructions, updated_by, source_bot, source_text, created_at ' +
+            'SELECT version, role, instructions, updated_by, source, source_text, created_at ' +
             'FROM agent_versions WHERE agent_id = $1 ORDER BY version DESC LIMIT 50',
             [cur.rows[0].id]);
           out.history = h.rows;
@@ -120,7 +120,7 @@ module.exports = async function handler(req, res) {
         return res.status(200).json(out);
       }
       const all = await db.query(
-        'SELECT a.*, v.instructions, v.role, v.updated_by, v.source_bot ' +
+        'SELECT a.*, v.instructions, v.role, v.updated_by, v.source ' +
         'FROM agents a JOIN agent_versions v ON v.id = a.current_version_id ORDER BY a.name ASC');
       return res.status(200).json({ agents: all.rows.map(publicAgent) });
     } catch (err) {
@@ -181,7 +181,7 @@ module.exports = async function handler(req, res) {
     }
 
     const ver = await db.query(
-      'INSERT INTO agent_versions (agent_id, version, role, instructions, source_text, updated_by, source_bot, previous_version_id) ' +
+      'INSERT INTO agent_versions (agent_id, version, role, instructions, source_text, updated_by, source, previous_version_id) ' +
       'VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *',
       [agentId, newVersion, role || 'Custom agent', instructions, chunk, author, sourceBot,
        existing.rows.length ? Number(existing.rows[0].current_version) || null : null]);
