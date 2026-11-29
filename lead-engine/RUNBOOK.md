@@ -186,10 +186,31 @@ the OWNER contact. Re-submit the lead through `POST /api/write-lead`
 with the name, title ("Tenant contact" or "Owner contact"), and phone
 — the endpoint updates the existing row instead of duplicating it
 (first sourced value wins; a name, phone, or email flips
-`contact_status` to `sourced`). TDLR records list phones, not emails
-— phones are the yield here; emails at scale wait on Apollo. Do this
-for every no-contact-yet lead whose source is a TDLR record, biggest
-projects first, before hunting new businesses.
+`contact_status` to `sourced`). TDLR records list phones, not emails.
+Do this for every no-contact-yet lead whose source is a TDLR record,
+biggest projects first, before hunting new businesses.
+
+**Email hunt — the Enricher's main job (Jessie's order 2026-11-29: the
+job of Muse and the crew is to find the emails).** For every lead with
+a named decision-maker but no email, and for every no-contact lead
+once the TDLR re-read is done, hunt the email in this order:
+1. The company's own site — staff/team/leadership page, contact page.
+2. Web search: "[decision-maker name] [business] email" — only an
+   email actually published on a page (press release, staff bio, PDF,
+   chamber/association roster).
+3. Press and news naming the decision-maker with an email — note the
+   date; a 10+ year old release is unverified-age, say so.
+Write it back through `POST /api/write-lead` (re-submit with the email
++ name + title; first sourced wins; flips the lead to `sourced`).
+Record the page the email was published on in the run's memory row —
+the write path does not carry a separate email-source field.
+**Never:** guess from a name pattern (firstname.lastname@company.com),
+build from a format, or use an email that belongs to a different
+person or company. A published email or nothing.
+**Honest limits:** public-web hunting is slow — a handful of emails
+per run, not 200. Apollo (or another enrichment service) is still the
+only scale route. Work the named decision-makers first (the 19 open
+chain emails), then new leads, then the rest.
 
 ### 6. Dedupe — before writing anything
 
