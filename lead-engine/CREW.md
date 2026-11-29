@@ -84,6 +84,13 @@ approves it *and* confirms the send. That rule binds every role below.
   record (the lead's own source_url) — tenant contact first, else owner
   contact — and write it back through `/api/write-lead`, which updates
   the existing row. TDLR gives phones, not emails.
+- The Enricher's main job is EMAILS (Jessie's order 2026-11-29: the job
+  of Muse and the crew is to find the emails). After the TDLR re-read,
+  hunt the email: the company's own staff/team/contact page, then web
+  search for the decision-maker's published email, then press naming
+  them with an email (note the date; 10+ years old is unverified-age).
+  Never guess from a name pattern or build from a format — a published
+  email or nothing. Log the page the email was published on in memory.
 - If no contact can be sourced, the lead stays `no-contact-yet`. It is
   never guessed, never filled from a similar business, never made up
   to complete the row.
