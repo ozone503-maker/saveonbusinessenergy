@@ -176,6 +176,26 @@ runs the backend or the agents.
    "not yet run live" note in v6 above is stale: `uploads.file_type`
    and `upload_files` exist in Neon, so photo uploads work end to end.
 
+## What changed in v8 — outreach rotation + TikTok reels (Jessie's orders, 2026-11-29)
+
+1. **Approved-template outreach.** Jessie approves an email template once;
+   after that the sender rotation sends from it on its own. No per-send
+   confirm. Drafts cannot send, and only Jessie or Gavin can approve.
+   `api/outreach.js`, tables `email_templates`, `senders`, `outreach_log`.
+   Weekly blasts (`api/blasts.js`) keep their approve + confirm gate.
+2. **Sender rotation.** Each sender has a daily cap; a run spreads sends
+   across active senders round-robin and never passes a cap. One send per
+   contact per template.
+3. **Reels + 30-day calendar.** Muse adds reels (GitHub file URL + keyword
+   caption), the calendar lays them across the next 30 days in rotation,
+   a bot reads the due items and pushes them to Buffer. Views get logged,
+   and winners are flagged `promote` for ad spend (Jessie decides spend).
+   `api/reels.js`, tables `reels`, `post_schedule`, `reel_stats`.
+4. **Migration needed (not yet run live):**
+   `lead-engine/migrations/002-outreach-and-reels.sql`. New env var:
+   `SOBE_MAILING_ADDRESS` (printed in every outreach footer; `run` fails
+   without it). See `SOCIAL-OUTREACH.md`.
+
 ## Files
 
 | File | What it is |
@@ -191,6 +211,8 @@ runs the backend or the agents.
 | `api/memory.js` | GET memory + POST upsert — the run's write path for route lessons, rules, and do-not-repeat rows. |
 | `api/ingest.js` | POST a contributor + JSON rows (browser parses the file — CSV, or a spreadsheet read with the vendored SheetJS reader). Dedupe on email + business+city, label with contributor, flag bad / out-of-territory rows for review. GET lists uploads + contributors. |
 | `api/ingest-photo.js` | POST a photo of a list (JPG/PNG, up to 3 MB) + contributor — queues it (status `queued`, file_type `photo`, image in `upload_files`) for the next run to read and import. GET lists queued photos; GET ?upload_id=N returns the full image for the run. |
+| `api/outreach.js` | GET templates / senders / capacity; POST create-template, approve-template (Jessie or Gavin only), retire-template, add-sender, set-sender, run. Run sends from an approved template across the sender rotation. |
+| `api/reels.js` | GET reel library + calendar, `?due=1` for the Buffer bot; POST add-reels, schedule (30 days, rotating), mark, stats, promote. |
 | `vendor/xlsx.full.min.js` | Vendored SheetJS 0.20.3 reader, served from the site — the browser reads .xlsx/.xls with no new server dependency and no CDN. |
 | `api/blasts.js` | Campaigns + blasts. Build (audience count + preview, draft), approve (arms, does not send), send (approved + confirm:true only), unsubscribe (public). |
 | `CREW.md` | The crew: Orchestrator, Hunter, Ingestor, Enricher, Campaign Writer, Blast Manager, Route Scout, Maintenance Bot (now rebuilds agents from pasted chunks), Lead Agent (answers questions from the real numbers). Goal: 200 new addresses/day. |

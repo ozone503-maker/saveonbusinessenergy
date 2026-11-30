@@ -218,6 +218,21 @@ and the Lead Agent answers it fast, from the database only.
   short, the next run leads with the Scout and with the ingest queue
   (uploaded lists are the fastest big blocks of new addresses).
 
+## Poster — runs the reels calendar (v8)
+
+- Reads `reels` and `post_schedule`. Pulls due items with
+  `GET /api/reels?due=1`, pushes each to Buffer, then calls `mark`
+  with the Buffer id.
+- Logs views with `stats` as they come in and flags winners with
+  `promote`. Spend on promoted reels is Jessie's call.
+
+## Sender — runs the outreach rotation (v8)
+
+- Calls `POST /api/outreach` with `action: run` for an approved
+  template. Spreads sends across the `senders` pool under each
+  sender's daily cap. Writes every attempt to `outreach_log`.
+- Drafts templates (`create-template`) but cannot approve them.
+
 ## How the roles talk to each other
 
 - Through the database, not through chat. A role agent writes its
