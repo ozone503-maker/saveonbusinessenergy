@@ -128,9 +128,9 @@ module.exports = async function handler(req, res) {
       const city = clean(row.city) || null;
       const decisionMaker = clean(row.decision_maker) || null;
       const title = clean(row.title) || null;
-      const emailRaw = clean(row.email);
+      const emailRaw = clean(row.email || row.contact_email); // aliases accepted — Nov 30 run silently lost 3 phones sending contact_phone
       const email = emailRaw ? emailRaw.toLowerCase() : null;
-      const phone = normalisePhone(row.phone);
+      const phone = normalisePhone(row.phone || row.contact_phone);
       const sourceUrl = clean(row.source_url) || null;
       const whyNow = clean(row.why_now) || null;
       const route = clean(row.route) || null;
@@ -201,7 +201,7 @@ module.exports = async function handler(req, res) {
               title,
               email,
               phone,
-              email ? 'sourced' : 'no-contact-yet',
+              (email || decisionMaker || phone) ? 'sourced' : 'no-contact-yet', // name/phone/email all count — matches the UPDATE flip below
               sourceUrl,
               whyNow,
               route,
